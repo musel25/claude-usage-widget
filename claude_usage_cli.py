@@ -4,7 +4,7 @@
 import subprocess, sys
 from datetime import datetime
 
-from claude_usage_core import fetch_usage, fetch_reset_passes, format_pass_expiry, parse_usage
+from claude_usage_core import fetch_usage, fetch_reset_passes, format_pass_expiry, parse_usage, percent_text
 
 
 def rgb_fg(r, g, b): return f'\x1b[38;2;{r};{g};{b}m'
@@ -44,7 +44,7 @@ def render_bar(pct):
 def render_row(row):
     pct = row['pct']
     fg, _ = color_for(pct)
-    pct_text = f'{pct:.0f}% used'
+    pct_text = f'{percent_text(pct)} used'
     name = row['name']
     pad = max(1, BAR_WIDTH + 2 - len(name) - len(pct_text))
     out = [f'  {WHITE}{name}{RESET}{" " * pad}{fg}{pct_text}{RESET}']
