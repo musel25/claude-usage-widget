@@ -39,6 +39,19 @@ class UsageTests(unittest.TestCase):
         self.assertEqual(core.format_reset(None), '')
         self.assertEqual(core.format_reset('2000-01-01T00:00:00Z'), 'Resets soon')
 
+    def test_reset_shows_days_for_weekly_and_one_decimal_percentages(self):
+        now = datetime.fromisoformat('2026-11-28T00:00:00+00:00')
+        self.assertEqual(core.format_reset('2026-12-03T06:00:00Z', now=now), 'Resets in 5d 6h')
+        self.assertEqual(core.reset_countdown('2026-12-03T06:00:00Z', now=now), 'In 5d 6h')
+        self.assertEqual(core.format_reset('2026-11-28T03:15:00Z', now=now), 'Resets in 3h 15m')
+        self.assertEqual(core.format_reset('2026-11-28T00:45:00Z', now=now), 'Resets in 45m')
+        self.assertEqual(core.percent_text(0), '0%')
+        self.assertEqual(core.percent_text(0.04), '<0.1%')
+        self.assertEqual(core.percent_text(3.77), '3.8%')
+        self.assertEqual(core.percent_text(62.0), '62%')
+        self.assertEqual(core.percent_text(99.95), '>99.9%')
+        self.assertEqual(core.percent_text(100), '100%')
+
     def test_cache_round_trip_and_corruption(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'cache/usage.json'

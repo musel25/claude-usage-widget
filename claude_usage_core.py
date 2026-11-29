@@ -1,6 +1,6 @@
 """Shared fetch/parse logic for the Claude usage widget and CLI."""
 
-import json, os, re, shutil, subprocess, urllib.request
+import json, math, os, re, shutil, subprocess, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -66,31 +66,83 @@ def save_cached_usage(data):
         pass
 
 
-def format_reset(resets_at):
+def percent_text(percent):
+    value = float(percent)
+    if value <= 0:
+        return '0%'
+    if value < 0.1:
+        return '<0.1%'
+    if 99.9 < value < 100:
+        return '>99.9%'
+    if value >= 100:
+        return '100%'
+    return f'{value:.1f}'.removesuffix('.0') + '%'
+
+
+def _countdown_parts(resets_at, now=None):
+    dt = _timestamp(resets_at)
+    if dt is None:
+        return None
+    current = now or datetime.now(dt.tzinfo)
+    remaining = (dt - current).total_seconds()
+    if remaining <= 0:
+        return (0, 0, 0)
+    minutes = math.ceil(remaining / 60)
+    days, rem = divmod(minutes, 1440)
+    hours, mins = divmod(rem, 60)
+    return (days, hours, mins)
+
+
+def reset_countdown(resets_at, now=None):
+    parts = _countdown_parts(resets_at, now=now)
+    if parts is None:
+        return ''
+    days, hours, mins = parts
+    if (days, hours, mins) == (0, 0, 0):
+        return 'Due now'
+    if days:
+        return f'In {days}d {hours}h'
+    if hours:
+        return f'In {hours}h {mins}m'
+    return f'In {mins}m'
+
+
+def format_reset_date(resets_at):
+    dt = _timestamp(resets_at)
+    if dt is None:
+        return ''
+    local = dt.astimezone()
+    return f"{local.strftime('%a, %b')} {local.day} at {local.strftime('%I:%M %p %Z').lstrip('0')}"
+
+
+def format_reset(resets_at, now=None):
     if not resets_at:
         return ''
-    try:
-        dt = datetime.fromisoformat(resets_at.replace('Z', '+00:00'))
-        now = datetime.now(dt.tzinfo)
-        diff = dt - now
-        total = int(diff.total_seconds())
-        if total <= 0:
-            return 'Resets soon'
-        h, m = divmod(total // 60, 60)
-        return f'Resets in {h} hr {m} min' if h else f'Resets in {m} min'
-    except Exception:
+    parts = _countdown_parts(resets_at, now=now)
+    if parts is None:
         return str(resets_at)
+    days, hours, mins = parts
+    if (days, hours, mins) == (0, 0, 0):
+        return 'Resets soon'
+    if days:
+        return f'Resets in {days}d {hours}h'
+    if hours:
+        return f'Resets in {hours}h {mins}m'
+    return f'Resets in {mins}m'
 
 
-def parse_usage(data):
+def parse_usage(data, now=None):
     rows = []
     for key, (display, is_session) in FIELD_MAP.items():
         item = data.get(key)
         if not isinstance(item, dict):
             continue
+        resets_at = item.get('resets_at') or ''
         rows.append({
             'name':       display,
-            'sublabel':   format_reset(item.get('resets_at') or ''),
+            'sublabel':   format_reset(resets_at, now=now),
+            'countdown':  reset_countdown(resets_at, now=now),
+            'reset_date': format_reset_date(resets_at),
             'pct':        float(item.get('utilization') or 0.0),
             'is_session': is_session,
         })

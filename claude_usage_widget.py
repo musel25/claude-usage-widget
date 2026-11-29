@@ -14,7 +14,7 @@ import os, sys, subprocess, threading
 from datetime import datetime
 
 from claude_usage_core import (
-    load_config, fetch_usage, fetch_reset_passes, format_pass_expiry, parse_usage,
+    load_config, fetch_usage, fetch_reset_passes, format_pass_expiry, parse_usage, percent_text,
     load_cached_usage, save_cached_usage, load_cached_passes, save_cached_passes,
 )
 
@@ -82,7 +82,7 @@ class Meter(Gtk.DrawingArea):
     def update(self, percent):
         self.percent = percent
         self.get_accessible().set_description(
-            'Usage unavailable' if percent is None else f'{percent:g}% of usage used'
+            'Usage unavailable' if percent is None else f'{percent_text(percent)} of usage used'
         )
         self.queue_draw()
 
@@ -114,7 +114,7 @@ def make_row(name, sublabel, pct):
     outer.set_margin_top(16)
     top = Gtk.Box(spacing=12)
     top.pack_start(label(name, 'detail'), False, False, 0)
-    value = label(f'{pct:g}% used', 'caption', 1)
+    value = label(f'{percent_text(pct)} used', 'caption', 1)
     if pct >= 90:
         value.get_style_context().add_class('error')
     elif pct >= 75:
@@ -339,7 +339,7 @@ class ClaudeUsageWindow(Gtk.Window):
         if weekly:
             self.content.add(label('Weekly usage', 'detail'))
             hero = Gtk.Box(spacing=12)
-            hero.add(label(f"{weekly['pct']:g}%", 'value'))
+            hero.add(label(percent_text(weekly['pct']), 'value'))
             unit = label('used', 'unit')
             unit.set_valign(Gtk.Align.END)
             hero.add(unit)
@@ -347,14 +347,16 @@ class ClaudeUsageWindow(Gtk.Window):
             meter = Meter()
             meter.update(weekly['pct'])
             self.content.add(meter)
-            remaining = label(f"{max(0, 100 - weekly['pct']):g}% remaining this week", 'remaining')
+            remaining = label(f"{percent_text(max(0, 100 - weekly['pct']))} remaining this week", 'remaining')
             remaining.set_margin_top(8)
             remaining.set_margin_bottom(24)
             self.content.add(remaining)
             reset = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             reset.get_style_context().add_class('reset-box')
             reset.add(label('Weekly reset', 'caption'))
-            reset.add(label(weekly['sublabel'] or 'Reset time not provided', 'detail'))
+            reset.add(label(weekly.get('countdown') or weekly['sublabel'] or 'Reset time not provided', 'detail'))
+            if weekly.get('reset_date'):
+                reset.add(label(weekly['reset_date'], 'caption'))
             self.content.add(reset)
 
         for row in rows:
